@@ -1,0 +1,27 @@
+// Gradle init script: patches missing namespace in old Flutter plugins
+// Required for flutter_bluetooth_serial 0.4.0 with AGP 7.3+
+allprojects {
+    beforeEvaluate { proj ->
+        // Only target library subprojects (plugins), not the app
+        if (proj.name != "app" && proj.buildFile.exists()) {
+            def content = proj.buildFile.text
+            // Check if it's an Android library project missing namespace
+            if (content.contains("com.android.library") && !content.contains("namespace")) {
+                // Find the package name from AndroidManifest
+                def manifestFile = new File(proj.projectDir, "src/main/AndroidManifest.xml")
+                if (manifestFile.exists()) {
+                    def matcher = manifestFile.text =~ /package\s*=\s*"([^"]+)"/
+                    if (matcher.find()) {
+                        def pkg = matcher.group(1)
+                        def patched = content.replace(
+                            "android {",
+                            "android {\n    namespace \"${pkg}\""
+                        )
+                        proj.buildFile.text = patched
+                        println("[namespace-fix] Patched ${proj.name}: namespace=${pkg}")
+                    }
+                }
+            }
+        }
+    }
+}
